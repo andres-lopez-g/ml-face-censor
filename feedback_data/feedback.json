@@ -175,5 +175,19 @@
     "is_correct": true,
     "corrected_box": null,
     "notes": ""
+  },
+  {
+    "timestamp": "2026-01-12T22:26:19.993178",
+    "image_path": "fotogaleria-el-presidente-de-estados-unidos-donald-trump-se-retira-tras-dirigirse-a-altos-oficiales-militares-reunidos-en-la-base-del-cuerpo-de-marines-de-quantico-en-quantico-virginia-2110802.jpg",
+    "face_index": 0,
+    "detected_box": [
+      326,
+      162,
+      147,
+      147
+    ],
+    "is_correct": true,
+    "corrected_box": null,
+    "notes": ""
   }
 ]

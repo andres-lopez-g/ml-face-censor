@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="es">
+<html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -435,28 +435,28 @@
     <div class="container">
         <header>
             <h1>🎭 ML Face Censor</h1>
-            <p>Detecta y censura rostros automáticamente con Machine Learning</p>
+            <p>Automatically detect and censor faces with Machine Learning</p>
         </header>
 
         <div class="main-grid">
             <aside class="sidebar">
                 <!-- Upload Card -->
                 <div class="card">
-                    <h3>📤 Subir Imagen</h3>
+                    <h3>📤 Upload Image</h3>
                     <div class="upload-zone" id="uploadZone">
                         <input type="file" id="imageInput" accept="image/*">
                         <div class="upload-icon">🖼️</div>
-                        <p>Arrastra una imagen aquí<br>o haz clic para seleccionar</p>
+                        <p>Drag an image here<br>or click to select</p>
                     </div>
                 </div>
 
                 <!-- Censoring Method -->
                 <div class="card">
-                    <h3>🎨 Método de Censura</h3>
+                    <h3>🎨 Censor Method</h3>
                     <div class="method-selector">
                         <button class="method-btn active" data-method="black">
                             <span class="icon">⬛</span>
-                            Negro
+                            Black
                         </button>
                         <button class="method-btn" data-method="blur">
                             <span class="icon">🌫️</span>
@@ -464,42 +464,42 @@
                         </button>
                         <button class="method-btn" data-method="pixelate">
                             <span class="icon">🟩</span>
-                            Pixelado
+                            Pixelate
                         </button>
                     </div>
                 </div>
 
                 <!-- Detected Faces -->
                 <div class="card">
-                    <h3>👤 Rostros Detectados (<span id="faceCount">0</span>)</h3>
+                    <h3>👤 Detected Faces (<span id="faceCount">0</span>)</h3>
                     <div class="select-all-container">
-                        <button class="btn btn-outline" onclick="selectAllFaces(true)">✓ Todos</button>
-                        <button class="btn btn-outline" onclick="selectAllFaces(false)">✗ Ninguno</button>
+                        <button class="btn btn-outline" onclick="selectAllFaces(true)">✓ All</button>
+                        <button class="btn btn-outline" onclick="selectAllFaces(false)">✗ None</button>
                     </div>
                     <div class="faces-list" id="facesList">
                         <div class="empty-state">
-                            Sube una imagen para detectar rostros
+                            Upload an image to detect faces
                         </div>
                     </div>
                 </div>
 
                 <!-- Actions -->
                 <div class="card">
-                    <h3>⚡ Acciones</h3>
+                    <h3>⚡ Actions</h3>
                     <button class="btn btn-primary" id="applyBtn" onclick="applyCensor()" disabled>
-                        🎭 Aplicar Censura
+                        🎭 Apply Censor
                     </button>
                     <button class="btn btn-success" id="downloadBtn" onclick="downloadImage()" disabled style="margin-top: 0.75rem;">
-                        💾 Descargar Imagen
+                        💾 Download Image
                     </button>
                     <button class="btn btn-outline" onclick="reportMissedFace()" style="margin-top: 0.75rem;">
-                        🔍 Reportar Rostro No Detectado
+                        🔍 Report Missed Face
                     </button>
                 </div>
 
                 <!-- Stats -->
                 <div class="card">
-                    <h3>📊 Estadísticas</h3>
+                    <h3>📊 Statistics</h3>
                     <div class="stats-grid">
                         <div class="stat-item">
                             <div class="stat-value" id="statTotal">0</div>
@@ -507,15 +507,15 @@
                         </div>
                         <div class="stat-item">
                             <div class="stat-value" id="statAccuracy">0%</div>
-                            <div class="stat-label">Precisión</div>
+                            <div class="stat-label">Accuracy</div>
                         </div>
                         <div class="stat-item">
                             <div class="stat-value" id="statCorrect">0</div>
-                            <div class="stat-label">Correctos</div>
+                            <div class="stat-label">Correct</div>
                         </div>
                         <div class="stat-item">
                             <div class="stat-value" id="statFalse">0</div>
-                            <div class="stat-label">Falsos +</div>
+                            <div class="stat-label">False +</div>
                         </div>
                     </div>
                 </div>
@@ -524,19 +524,19 @@
             <main>
                 <div class="image-tabs">
                     <button class="tab-btn active" data-view="preview" onclick="switchView('preview')">
-                        👁️ Vista Previa
+                        👁️ Preview
                     </button>
                     <button class="tab-btn" data-view="original" onclick="switchView('original')">
                         🖼️ Original
                     </button>
                     <button class="tab-btn" data-view="result" onclick="switchView('result')" id="resultTab" disabled>
-                        ✅ Resultado
+                        ✅ Result
                     </button>
                 </div>
                 <div class="image-container" id="imageContainer">
                     <div class="placeholder">
                         <div class="icon">📷</div>
-                        <p>Sube una imagen para comenzar</p>
+                        <p>Upload an image to get started</p>
                     </div>
                 </div>
             </main>
@@ -546,7 +546,7 @@
     <!-- Loading Overlay -->
     <div class="loading" id="loading">
         <div class="spinner"></div>
-        <p>Procesando imagen...</p>
+        <p>Processing image...</p>
     </div>
 
     <!-- Toast Notification -->
@@ -657,10 +657,10 @@
                 downloadBtn.disabled = true;
                 resultTab.disabled = true;
 
-                showToast(`¡${data.count} rostro(s) detectado(s)!`, 'success');
+                showToast(`${data.count} face(s) detected!`, 'success');
 
             } catch (error) {
-                showToast('Error al procesar la imagen', 'error');
+                showToast('Error processing image', 'error');
                 console.error(error);
             } finally {
                 showLoading(false);
@@ -669,7 +669,7 @@
 
         function updateFacesList() {
             if (state.faces.length === 0) {
-                facesList.innerHTML = '<div class="empty-state">No se detectaron rostros</div>';
+                facesList.innerHTML = '<div class="empty-state">No faces detected</div>';
                 faceCount.textContent = '0';
                 return;
             }
@@ -679,7 +679,7 @@
                 <div class="face-item" onclick="toggleFace(${i})">
                     <input type="checkbox" ${face.selected ? 'checked' : ''} onclick="event.stopPropagation(); toggleFace(${i})">
                     <div class="face-info">
-                        <div class="label">Rostro ${i + 1}</div>
+                        <div class="label">Face ${i + 1}</div>
                         <div class="coords">${face.x}, ${face.y} - ${face.w}x${face.h}</div>
                     </div>
                     <div class="face-actions">
@@ -721,7 +721,7 @@
                 .filter(i => i !== -1);
 
             if (selectedIndices.length === 0) {
-                showToast('Selecciona al menos un rostro para censurar', 'error');
+                showToast('Select at least one face to censor', 'error');
                 return;
             }
 
@@ -750,10 +750,10 @@
                 downloadBtn.disabled = false;
                 switchView('result');
 
-                showToast(`¡${data.censored_count} rostro(s) censurado(s)!`, 'success');
+                showToast(`${data.censored_count} face(s) censored!`, 'success');
 
             } catch (error) {
-                showToast('Error al aplicar censura', 'error');
+                showToast('Error applying censor', 'error');
                 console.error(error);
             } finally {
                 showLoading(false);
@@ -780,7 +780,7 @@
 
                 const data = await response.json();
                 if (data.success) {
-                    showToast('Feedback registrado', 'success');
+                    showToast('Feedback recorded', 'success');
                     loadStats();
                 }
             } catch (error) {
@@ -790,7 +790,7 @@
 
         async function reportMissedFace() {
             if (!state.sessionId) {
-                showToast('Primero sube una imagen', 'error');
+                showToast('Please upload an image first', 'error');
                 return;
             }
 
@@ -806,7 +806,7 @@
 
                 const data = await response.json();
                 if (data.success) {
-                    showToast('Rostro no detectado reportado', 'success');
+                    showToast('Missed face reported', 'success');
                     loadStats();
                 }
             } catch (error) {
