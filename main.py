@@ -1,0 +1,342 @@
+"""
+ML Face Censor - Main Entry Point
+Detects and censors faces in images with feedback learning
+"""
+
+import argparse
+import os
+import sys
+from pathlib import Path
+
+import cv2
+
+from face_detector import FaceDetector, load_image, save_image
+from censor import FaceCensor
+from feedback_system import FeedbackSystem
+
+
+class FaceCensorApp:
+    """Main application for face detection and censoring"""
+    
+    def __init__(self, use_dnn: bool = False, censor_method: str = "black"):
+        """
+        Initialize the application
+        
+        Args:
+            use_dnn: Use DNN model for face detection
+            censor_method: Method for censoring ('black', 'blur', 'pixelate')
+        """
+        self.feedback = FeedbackSystem()
+        
+        # Get learned parameters
+        params = self.feedback.get_learned_parameters()
+        
+        self.detector = FaceDetector(
+            use_dnn=use_dnn,
+            confidence_threshold=params.get("confidence_threshold", 0.5)
+        )
+        self.censor = FaceCensor(method=censor_method)
+        self.learned_params = params
+    
+    def process_image(self, image_path: str, output_path: str = None,
+                     preview: bool = False, interactive: bool = False) -> str:
+        """
+        Process a single image
+        
+        Args:
+            image_path: Path to input image
+            output_path: Path for output image (auto-generated if None)
+            preview: Show preview before saving
+            interactive: Enable interactive feedback mode
+            
+        Returns:
+            Path to the saved output image
+        """
+        # Load image
+        image = load_image(image_path)
+        
+        # Detect faces
+        faces = self.detector.detect_faces(image)
+        print(f"Detected {len(faces)} face(s) in {image_path}")
+        
+        # Apply learned adjustments to faces
+        adjusted_faces = []
+        for face in faces:
+            adjusted = self.detector.adjust_detection(face, {
+                'scale': self.learned_params.get('box_scale', 1.0),
+                'offset_x': int(self.learned_params.get('offset_x', 0)),
+                'offset_y': int(self.learned_params.get('offset_y', 0))
+            })
+            adjusted_faces.append(adjusted)
+        
+        if preview or interactive:
+            self._show_preview(image, adjusted_faces, image_path, interactive)
+        
+        # Apply censoring
+        censored = self.censor.censor_faces(image, adjusted_faces)
+        
+        # Generate output path if not provided
+        if output_path is None:
+            path = Path(image_path)
+            output_path = str(path.parent / f"{path.stem}_censored{path.suffix}")
+        
+        # Save result
+        save_image(censored, output_path)
+        print(f"Saved censored image to {output_path}")
+        
+        return output_path
+    
+    def _show_preview(self, image, faces: list, image_path: str, 
+                     interactive: bool = False):
+        """
+        Show a preview of detected faces
+        
+        Args:
+            image: Original image
+            faces: List of face bounding boxes
+            image_path: Path to the image
+            interactive: Enable interactive feedback
+        """
+        # Draw detection boxes
+        preview = self.censor.draw_detection_boxes(image, faces)
+        
+        # Resize for display if too large
+        max_dim = 800
+        h, w = preview.shape[:2]
+        if max(h, w) > max_dim:
+            scale = max_dim / max(h, w)
+            preview = cv2.resize(preview, (int(w * scale), int(h * scale)))
+        
+        window_name = "Face Detection Preview - Press any key to continue"
+        cv2.imshow(window_name, preview)
+        
+        if interactive:
+            print("\n--- Interactive Feedback Mode ---")
+            print("Review the detected faces in the preview window.")
+            print("Press any key to close the preview and provide feedback.\n")
+        
+        cv2.waitKey(0)
+        cv2.destroyAllWindows()
+        
+        if interactive:
+            self._collect_feedback(image_path, faces)
+    
+    def _collect_feedback(self, image_path: str, faces: list):
+        """
+        Collect user feedback on detections
+        
+        Args:
+            image_path: Path to the image
+            faces: List of detected faces
+        """
+        print(f"\nFeedback for {len(faces)} detected face(s):")
+        print("-" * 40)
+        
+        for i, face in enumerate(faces):
+            print(f"\nFace {i + 1}: {face}")
+            response = input("Was this detection correct? (y/n/skip): ").lower().strip()
+            
+            if response == 'y':
+                self.feedback.record_feedback(
+                    image_path=image_path,
+                    face_index=i,
+                    detected_box=face,
+                    is_correct=True
+                )
+                print("✓ Recorded as correct")
+                
+            elif response == 'n':
+                # Ask for more details
+                fp = input("Is this a false positive (not a face)? (y/n): ").lower().strip()
+                
+                if fp == 'y':
+                    self.feedback.record_false_positive(
+                        image_path=image_path,
+                        face_index=i,
+                        false_box=face
+                    )
+                    print("✓ Recorded as false positive")
+                else:
+                    self.feedback.record_feedback(
+                        image_path=image_path,
+                        face_index=i,
+                        detected_box=face,
+                        is_correct=False
+                    )
+                    print("✓ Recorded as incorrect detection")
+        
+        # Ask about missed faces
+        missed = input("\nWere there any faces that were not detected? (y/n): ").lower().strip()
+        if missed == 'y':
+            self.feedback.record_missed_face(
+                image_path=image_path,
+                missed_box=(0, 0, 0, 0),  # Placeholder
+                notes="User reported missed detection"
+            )
+            print("✓ Recorded missed detection")
+        
+        # Show statistics
+        stats = self.feedback.get_statistics()
+        print(f"\n--- Feedback Statistics ---")
+        print(f"Total feedback entries: {stats['total_feedback']}")
+        print(f"Accuracy: {stats['accuracy']:.1%}")
+    
+    def process_folder(self, folder_path: str, output_folder: str = None,
+                      extensions: tuple = ('.jpg', '.jpeg', '.png', '.bmp')):
+        """
+        Process all images in a folder
+        
+        Args:
+            folder_path: Path to folder containing images
+            output_folder: Path for output images
+            extensions: Valid image file extensions
+        """
+        folder = Path(folder_path)
+        
+        if output_folder:
+            out_folder = Path(output_folder)
+            out_folder.mkdir(exist_ok=True)
+        else:
+            out_folder = folder / "censored"
+            out_folder.mkdir(exist_ok=True)
+        
+        # Find all images
+        images = []
+        for ext in extensions:
+            images.extend(folder.glob(f"*{ext}"))
+            images.extend(folder.glob(f"*{ext.upper()}"))
+        
+        print(f"Found {len(images)} images in {folder_path}")
+        
+        for i, image_path in enumerate(images, 1):
+            print(f"\n[{i}/{len(images)}] Processing {image_path.name}")
+            
+            output_path = out_folder / f"{image_path.stem}_censored{image_path.suffix}"
+            
+            try:
+                self.process_image(str(image_path), str(output_path))
+            except Exception as e:
+                print(f"Error processing {image_path.name}: {e}")
+        
+        print(f"\n✓ Batch processing complete. Output saved to {out_folder}")
+    
+    def show_statistics(self):
+        """Display feedback statistics"""
+        stats = self.feedback.get_statistics()
+        params = self.feedback.get_learned_parameters()
+        
+        print("\n" + "=" * 50)
+        print("FEEDBACK STATISTICS")
+        print("=" * 50)
+        print(f"Total feedback entries: {stats['total_feedback']}")
+        print(f"Correct detections: {stats['correct_detections']}")
+        print(f"Incorrect detections: {stats['incorrect_detections']}")
+        print(f"False positives: {stats['false_positives']}")
+        print(f"Missed detections: {stats['missed_detections']}")
+        print(f"Accuracy: {stats['accuracy']:.1%}")
+        
+        print("\n" + "-" * 50)
+        print("LEARNED PARAMETERS")
+        print("-" * 50)
+        for key, value in params.items():
+            print(f"  {key}: {value}")
+
+
+def main():
+    """Main entry point"""
+    parser = argparse.ArgumentParser(
+        description="ML Face Censor - Detect and censor faces in images"
+    )
+    
+    parser.add_argument(
+        "--image", "-i",
+        type=str,
+        help="Path to a single image to process"
+    )
+    
+    parser.add_argument(
+        "--folder", "-f",
+        type=str,
+        help="Path to a folder of images to process"
+    )
+    
+    parser.add_argument(
+        "--output", "-o",
+        type=str,
+        help="Output path (file for single image, folder for batch)"
+    )
+    
+    parser.add_argument(
+        "--method", "-m",
+        type=str,
+        choices=["black", "blur", "pixelate"],
+        default="black",
+        help="Censoring method (default: black)"
+    )
+    
+    parser.add_argument(
+        "--dnn",
+        action="store_true",
+        help="Use DNN model for detection (more accurate but slower)"
+    )
+    
+    parser.add_argument(
+        "--preview", "-p",
+        action="store_true",
+        help="Show preview before processing"
+    )
+    
+    parser.add_argument(
+        "--interactive",
+        action="store_true",
+        help="Enable interactive feedback mode"
+    )
+    
+    parser.add_argument(
+        "--stats",
+        action="store_true",
+        help="Show feedback statistics"
+    )
+    
+    parser.add_argument(
+        "--reset",
+        action="store_true",
+        help="Reset learned parameters to defaults"
+    )
+    
+    args = parser.parse_args()
+    
+    # Create app instance
+    app = FaceCensorApp(use_dnn=args.dnn, censor_method=args.method)
+    
+    # Handle commands
+    if args.stats:
+        app.show_statistics()
+        return
+    
+    if args.reset:
+        app.feedback.reset_parameters()
+        print("✓ Learned parameters reset to defaults")
+        return
+    
+    if args.image:
+        app.process_image(
+            args.image,
+            args.output,
+            preview=args.preview,
+            interactive=args.interactive
+        )
+    elif args.folder:
+        app.process_folder(args.folder, args.output)
+    else:
+        parser.print_help()
+        print("\nExamples:")
+        print("  python main.py --image photo.jpg")
+        print("  python main.py --image photo.jpg --method blur --preview")
+        print("  python main.py --folder ./photos --output ./censored")
+        print("  python main.py --image photo.jpg --interactive")
+        print("  python main.py --stats")
+
+
+if __name__ == "__main__":
+    main()

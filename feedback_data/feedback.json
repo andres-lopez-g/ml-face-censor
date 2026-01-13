@@ -1,0 +1,179 @@
+[
+  {
+    "timestamp": "2026-01-12T22:12:45.534869",
+    "image_path": "Imagen de WhatsApp 2024-05-27 a las 10.56.18_8b86b69c.jpg",
+    "face_index": 0,
+    "detected_box": [
+      165,
+      416,
+      428,
+      428
+    ],
+    "is_correct": true,
+    "corrected_box": null,
+    "notes": ""
+  },
+  {
+    "timestamp": "2026-01-12T22:13:29.391327",
+    "image_path": "images.jpg",
+    "face_index": 0,
+    "detected_box": [
+      80,
+      9,
+      54,
+      54
+    ],
+    "is_correct": true,
+    "corrected_box": null,
+    "notes": ""
+  },
+  {
+    "timestamp": "2026-01-12T22:13:56.100127",
+    "image_path": "images.png",
+    "type": "missed_detection",
+    "missed_box": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "notes": "Reported via web interface"
+  },
+  {
+    "timestamp": "2026-01-12T22:14:43.415980",
+    "image_path": "licensed-image.webp",
+    "face_index": 0,
+    "detected_box": [
+      133,
+      105,
+      268,
+      268
+    ],
+    "is_correct": true,
+    "corrected_box": null,
+    "notes": ""
+  },
+  {
+    "timestamp": "2026-01-12T22:15:15.158883",
+    "image_path": "images.jpg",
+    "face_index": 0,
+    "detected_box": [
+      184,
+      13,
+      48,
+      48
+    ],
+    "is_correct": true,
+    "corrected_box": null,
+    "notes": ""
+  },
+  {
+    "timestamp": "2026-01-12T22:15:15.790375",
+    "image_path": "images.jpg",
+    "face_index": 0,
+    "detected_box": [
+      184,
+      13,
+      48,
+      48
+    ],
+    "is_correct": true,
+    "corrected_box": null,
+    "notes": ""
+  },
+  {
+    "timestamp": "2026-01-12T22:15:17.047128",
+    "image_path": "images.jpg",
+    "face_index": 1,
+    "detected_box": [
+      11,
+      34,
+      49,
+      49
+    ],
+    "is_correct": true,
+    "corrected_box": null,
+    "notes": ""
+  },
+  {
+    "timestamp": "2026-01-12T22:15:17.628285",
+    "image_path": "images.jpg",
+    "face_index": 2,
+    "detected_box": [
+      97,
+      14,
+      61,
+      61
+    ],
+    "is_correct": true,
+    "corrected_box": null,
+    "notes": ""
+  },
+  {
+    "timestamp": "2026-01-12T22:15:21.951118",
+    "image_path": "images.jpg",
+    "type": "missed_detection",
+    "missed_box": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "notes": "Reported via web interface"
+  },
+  {
+    "timestamp": "2026-01-12T22:15:54.614980",
+    "image_path": "trump_crop1759321461240.jpg_914869537.webp",
+    "type": "false_positive",
+    "face_index": 0,
+    "false_box": [
+      233,
+      551,
+      51,
+      51
+    ],
+    "notes": ""
+  },
+  {
+    "timestamp": "2026-01-12T22:15:56.870837",
+    "image_path": "trump_crop1759321461240.jpg_914869537.webp",
+    "face_index": 1,
+    "detected_box": [
+      181,
+      441,
+      98,
+      98
+    ],
+    "is_correct": true,
+    "corrected_box": null,
+    "notes": ""
+  },
+  {
+    "timestamp": "2026-01-12T22:15:57.449476",
+    "image_path": "trump_crop1759321461240.jpg_914869537.webp",
+    "face_index": 2,
+    "detected_box": [
+      727,
+      339,
+      126,
+      126
+    ],
+    "is_correct": true,
+    "corrected_box": null,
+    "notes": ""
+  },
+  {
+    "timestamp": "2026-01-12T22:15:57.766427",
+    "image_path": "trump_crop1759321461240.jpg_914869537.webp",
+    "face_index": 3,
+    "detected_box": [
+      561,
+      271,
+      79,
+      79
+    ],
+    "is_correct": true,
+    "corrected_box": null,
+    "notes": ""
+  }
+]

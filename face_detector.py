@@ -1,0 +1,175 @@
+"""
+Face Detection Module
+Uses OpenCV Haar Cascades and DNN models for face detection
+"""
+
+import cv2
+import numpy as np
+from pathlib import Path
+
+
+class FaceDetector:
+    """Face detector using OpenCV Haar Cascades and optional DNN"""
+    
+    def __init__(self, use_dnn: bool = False, confidence_threshold: float = 0.5):
+        """
+        Initialize the face detector
+        
+        Args:
+            use_dnn: Use deep learning model instead of Haar Cascades
+            confidence_threshold: Minimum confidence for DNN detections
+        """
+        self.use_dnn = use_dnn
+        self.confidence_threshold = confidence_threshold
+        
+        # Load Haar Cascade classifier
+        cascade_path = cv2.data.haarcascades + 'haarcascade_frontalface_default.xml'
+        self.cascade = cv2.CascadeClassifier(cascade_path)
+        
+        # Load DNN model if requested
+        self.net = None
+        if use_dnn:
+            self._load_dnn_model()
+    
+    def _load_dnn_model(self):
+        """Load the DNN face detection model"""
+        # Using OpenCV's built-in DNN face detector
+        model_path = Path(__file__).parent / "models"
+        prototxt = model_path / "deploy.prototxt"
+        caffemodel = model_path / "res10_300x300_ssd_iter_140000.caffemodel"
+        
+        if prototxt.exists() and caffemodel.exists():
+            self.net = cv2.dnn.readNetFromCaffe(str(prototxt), str(caffemodel))
+        else:
+            print("Warning: DNN model files not found. Using Haar Cascades instead.")
+            self.use_dnn = False
+    
+    def detect_faces(self, image: np.ndarray) -> list:
+        """
+        Detect faces in an image
+        
+        Args:
+            image: BGR image as numpy array
+            
+        Returns:
+            List of face bounding boxes as (x, y, width, height)
+        """
+        if self.use_dnn and self.net is not None:
+            return self._detect_dnn(image)
+        else:
+            return self._detect_haar(image)
+    
+    def _detect_haar(self, image: np.ndarray) -> list:
+        """
+        Detect faces using Haar Cascades
+        
+        Args:
+            image: BGR image as numpy array
+            
+        Returns:
+            List of face bounding boxes
+        """
+        gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
+        gray = cv2.equalizeHist(gray)
+        
+        faces = self.cascade.detectMultiScale(
+            gray,
+            scaleFactor=1.1,
+            minNeighbors=5,
+            minSize=(30, 30),
+            flags=cv2.CASCADE_SCALE_IMAGE
+        )
+        
+        # Convert to list of tuples
+        return [tuple(face) for face in faces]
+    
+    def _detect_dnn(self, image: np.ndarray) -> list:
+        """
+        Detect faces using DNN model
+        
+        Args:
+            image: BGR image as numpy array
+            
+        Returns:
+            List of face bounding boxes
+        """
+        h, w = image.shape[:2]
+        
+        # Create blob from image
+        blob = cv2.dnn.blobFromImage(
+            cv2.resize(image, (300, 300)),
+            1.0,
+            (300, 300),
+            (104.0, 177.0, 123.0)
+        )
+        
+        self.net.setInput(blob)
+        detections = self.net.forward()
+        
+        faces = []
+        for i in range(detections.shape[2]):
+            confidence = detections[0, 0, i, 2]
+            
+            if confidence > self.confidence_threshold:
+                box = detections[0, 0, i, 3:7] * np.array([w, h, w, h])
+                x1, y1, x2, y2 = box.astype("int")
+                
+                # Convert to (x, y, width, height) format
+                faces.append((x1, y1, x2 - x1, y2 - y1))
+        
+        return faces
+    
+    def adjust_detection(self, face: tuple, adjustment: dict) -> tuple:
+        """
+        Adjust a face detection based on feedback
+        
+        Args:
+            face: Original face bounding box (x, y, w, h)
+            adjustment: Dictionary with adjustment parameters
+            
+        Returns:
+            Adjusted face bounding box
+        """
+        x, y, w, h = face
+        
+        # Apply adjustments
+        scale = adjustment.get('scale', 1.0)
+        offset_x = adjustment.get('offset_x', 0)
+        offset_y = adjustment.get('offset_y', 0)
+        
+        # Calculate new dimensions
+        new_w = int(w * scale)
+        new_h = int(h * scale)
+        
+        # Center the scaled box
+        new_x = x - (new_w - w) // 2 + offset_x
+        new_y = y - (new_h - h) // 2 + offset_y
+        
+        return (new_x, new_y, new_w, new_h)
+
+
+def load_image(image_path: str) -> np.ndarray:
+    """
+    Load an image from file
+    
+    Args:
+        image_path: Path to the image file
+        
+    Returns:
+        BGR image as numpy array
+    """
+    image = cv2.imread(image_path)
+    if image is None:
+        raise ValueError(f"Could not load image: {image_path}")
+    return image
+
+
+def save_image(image: np.ndarray, output_path: str):
+    """
+    Save an image to file
+    
+    Args:
+        image: BGR image as numpy array
+        output_path: Path to save the image
+    """
+    cv2.imwrite(output_path, image)

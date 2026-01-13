@@ -1,0 +1,851 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ML Face Censor 🎭</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #6366f1;
+            --primary-dark: #4f46e5;
+            --success: #10b981;
+            --danger: #ef4444;
+            --warning: #f59e0b;
+            --bg-dark: #0f172a;
+            --bg-card: #1e293b;
+            --bg-hover: #334155;
+            --text-primary: #f1f5f9;
+            --text-secondary: #94a3b8;
+            --border: #334155;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background: var(--bg-dark);
+            color: var(--text-primary);
+            min-height: 100vh;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 2rem;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 2rem;
+        }
+
+        header h1 {
+            font-size: 2.5rem;
+            font-weight: 700;
+            background: linear-gradient(135deg, var(--primary), #a855f7);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 0.5rem;
+        }
+
+        header p {
+            color: var(--text-secondary);
+        }
+
+        .main-grid {
+            display: grid;
+            grid-template-columns: 300px 1fr;
+            gap: 2rem;
+        }
+
+        @media (max-width: 900px) {
+            .main-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .sidebar {
+            display: flex;
+            flex-direction: column;
+            gap: 1.5rem;
+        }
+
+        .card {
+            background: var(--bg-card);
+            border-radius: 1rem;
+            padding: 1.5rem;
+            border: 1px solid var(--border);
+        }
+
+        .card h3 {
+            font-size: 1rem;
+            font-weight: 600;
+            margin-bottom: 1rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .upload-zone {
+            border: 2px dashed var(--border);
+            border-radius: 0.75rem;
+            padding: 2rem;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .upload-zone:hover {
+            border-color: var(--primary);
+            background: rgba(99, 102, 241, 0.1);
+        }
+
+        .upload-zone.dragover {
+            border-color: var(--primary);
+            background: rgba(99, 102, 241, 0.2);
+        }
+
+        .upload-zone input {
+            display: none;
+        }
+
+        .upload-icon {
+            font-size: 3rem;
+            margin-bottom: 1rem;
+        }
+
+        .upload-zone p {
+            color: var(--text-secondary);
+            font-size: 0.875rem;
+        }
+
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+            padding: 0.75rem 1.5rem;
+            border: none;
+            border-radius: 0.5rem;
+            font-size: 0.875rem;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            width: 100%;
+        }
+
+        .btn-primary {
+            background: var(--primary);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background: var(--primary-dark);
+        }
+
+        .btn-success {
+            background: var(--success);
+            color: white;
+        }
+
+        .btn-success:hover {
+            background: #059669;
+        }
+
+        .btn-outline {
+            background: transparent;
+            border: 1px solid var(--border);
+            color: var(--text-primary);
+        }
+
+        .btn-outline:hover {
+            background: var(--bg-hover);
+        }
+
+        .btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .method-selector {
+            display: flex;
+            gap: 0.5rem;
+        }
+
+        .method-btn {
+            flex: 1;
+            padding: 0.75rem;
+            background: var(--bg-hover);
+            border: 2px solid transparent;
+            border-radius: 0.5rem;
+            color: var(--text-primary);
+            cursor: pointer;
+            transition: all 0.2s ease;
+            font-size: 0.75rem;
+            text-align: center;
+        }
+
+        .method-btn:hover {
+            border-color: var(--primary);
+        }
+
+        .method-btn.active {
+            border-color: var(--primary);
+            background: rgba(99, 102, 241, 0.2);
+        }
+
+        .method-btn .icon {
+            font-size: 1.5rem;
+            display: block;
+            margin-bottom: 0.25rem;
+        }
+
+        .faces-list {
+            max-height: 300px;
+            overflow-y: auto;
+        }
+
+        .face-item {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            padding: 0.75rem;
+            background: var(--bg-hover);
+            border-radius: 0.5rem;
+            margin-bottom: 0.5rem;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .face-item:hover {
+            background: rgba(99, 102, 241, 0.2);
+        }
+
+        .face-item input[type="checkbox"] {
+            width: 1.25rem;
+            height: 1.25rem;
+            accent-color: var(--primary);
+        }
+
+        .face-info {
+            flex: 1;
+        }
+
+        .face-info .label {
+            font-weight: 500;
+            font-size: 0.875rem;
+        }
+
+        .face-info .coords {
+            font-size: 0.75rem;
+            color: var(--text-secondary);
+        }
+
+        .face-actions {
+            display: flex;
+            gap: 0.25rem;
+        }
+
+        .face-actions button {
+            padding: 0.25rem 0.5rem;
+            font-size: 0.75rem;
+            background: transparent;
+            border: 1px solid var(--border);
+            border-radius: 0.25rem;
+            color: var(--text-secondary);
+            cursor: pointer;
+        }
+
+        .face-actions button:hover {
+            background: var(--danger);
+            border-color: var(--danger);
+            color: white;
+        }
+
+        .face-actions button.correct:hover {
+            background: var(--success);
+            border-color: var(--success);
+        }
+
+        .image-container {
+            position: relative;
+            background: var(--bg-card);
+            border-radius: 1rem;
+            overflow: hidden;
+            min-height: 400px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .image-container img {
+            max-width: 100%;
+            max-height: 70vh;
+            object-fit: contain;
+        }
+
+        .placeholder {
+            text-align: center;
+            color: var(--text-secondary);
+        }
+
+        .placeholder .icon {
+            font-size: 4rem;
+            margin-bottom: 1rem;
+        }
+
+        .image-tabs {
+            display: flex;
+            gap: 0.5rem;
+            margin-bottom: 1rem;
+        }
+
+        .tab-btn {
+            padding: 0.5rem 1rem;
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 0.5rem;
+            color: var(--text-secondary);
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .tab-btn.active {
+            background: var(--primary);
+            border-color: var(--primary);
+            color: white;
+        }
+
+        .tab-btn:hover:not(.active) {
+            background: var(--bg-hover);
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 0.75rem;
+        }
+
+        .stat-item {
+            background: var(--bg-hover);
+            padding: 0.75rem;
+            border-radius: 0.5rem;
+            text-align: center;
+        }
+
+        .stat-value {
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: var(--primary);
+        }
+
+        .stat-label {
+            font-size: 0.7rem;
+            color: var(--text-secondary);
+            text-transform: uppercase;
+        }
+
+        .loading {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(15, 23, 42, 0.9);
+            z-index: 100;
+            align-items: center;
+            justify-content: center;
+            flex-direction: column;
+            gap: 1rem;
+        }
+
+        .loading.show {
+            display: flex;
+        }
+
+        .spinner {
+            width: 50px;
+            height: 50px;
+            border: 4px solid var(--border);
+            border-top-color: var(--primary);
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .toast {
+            position: fixed;
+            bottom: 2rem;
+            right: 2rem;
+            padding: 1rem 1.5rem;
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 0.5rem;
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            transform: translateY(100px);
+            opacity: 0;
+            transition: all 0.3s ease;
+            z-index: 200;
+        }
+
+        .toast.show {
+            transform: translateY(0);
+            opacity: 1;
+        }
+
+        .toast.success {
+            border-color: var(--success);
+        }
+
+        .toast.error {
+            border-color: var(--danger);
+        }
+
+        .select-all-container {
+            display: flex;
+            gap: 0.5rem;
+            margin-bottom: 0.75rem;
+        }
+
+        .select-all-container button {
+            flex: 1;
+            padding: 0.5rem;
+            font-size: 0.75rem;
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 2rem;
+            color: var(--text-secondary);
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🎭 ML Face Censor</h1>
+            <p>Detecta y censura rostros automáticamente con Machine Learning</p>
+        </header>
+
+        <div class="main-grid">
+            <aside class="sidebar">
+                <!-- Upload Card -->
+                <div class="card">
+                    <h3>📤 Subir Imagen</h3>
+                    <div class="upload-zone" id="uploadZone">
+                        <input type="file" id="imageInput" accept="image/*">
+                        <div class="upload-icon">🖼️</div>
+                        <p>Arrastra una imagen aquí<br>o haz clic para seleccionar</p>
+                    </div>
+                </div>
+
+                <!-- Censoring Method -->
+                <div class="card">
+                    <h3>🎨 Método de Censura</h3>
+                    <div class="method-selector">
+                        <button class="method-btn active" data-method="black">
+                            <span class="icon">⬛</span>
+                            Negro
+                        </button>
+                        <button class="method-btn" data-method="blur">
+                            <span class="icon">🌫️</span>
+                            Blur
+                        </button>
+                        <button class="method-btn" data-method="pixelate">
+                            <span class="icon">🟩</span>
+                            Pixelado
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Detected Faces -->
+                <div class="card">
+                    <h3>👤 Rostros Detectados (<span id="faceCount">0</span>)</h3>
+                    <div class="select-all-container">
+                        <button class="btn btn-outline" onclick="selectAllFaces(true)">✓ Todos</button>
+                        <button class="btn btn-outline" onclick="selectAllFaces(false)">✗ Ninguno</button>
+                    </div>
+                    <div class="faces-list" id="facesList">
+                        <div class="empty-state">
+                            Sube una imagen para detectar rostros
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Actions -->
+                <div class="card">
+                    <h3>⚡ Acciones</h3>
+                    <button class="btn btn-primary" id="applyBtn" onclick="applyCensor()" disabled>
+                        🎭 Aplicar Censura
+                    </button>
+                    <button class="btn btn-success" id="downloadBtn" onclick="downloadImage()" disabled style="margin-top: 0.75rem;">
+                        💾 Descargar Imagen
+                    </button>
+                    <button class="btn btn-outline" onclick="reportMissedFace()" style="margin-top: 0.75rem;">
+                        🔍 Reportar Rostro No Detectado
+                    </button>
+                </div>
+
+                <!-- Stats -->
+                <div class="card">
+                    <h3>📊 Estadísticas</h3>
+                    <div class="stats-grid">
+                        <div class="stat-item">
+                            <div class="stat-value" id="statTotal">0</div>
+                            <div class="stat-label">Total</div>
+                        </div>
+                        <div class="stat-item">
+                            <div class="stat-value" id="statAccuracy">0%</div>
+                            <div class="stat-label">Precisión</div>
+                        </div>
+                        <div class="stat-item">
+                            <div class="stat-value" id="statCorrect">0</div>
+                            <div class="stat-label">Correctos</div>
+                        </div>
+                        <div class="stat-item">
+                            <div class="stat-value" id="statFalse">0</div>
+                            <div class="stat-label">Falsos +</div>
+                        </div>
+                    </div>
+                </div>
+            </aside>
+
+            <main>
+                <div class="image-tabs">
+                    <button class="tab-btn active" data-view="preview" onclick="switchView('preview')">
+                        👁️ Vista Previa
+                    </button>
+                    <button class="tab-btn" data-view="original" onclick="switchView('original')">
+                        🖼️ Original
+                    </button>
+                    <button class="tab-btn" data-view="result" onclick="switchView('result')" id="resultTab" disabled>
+                        ✅ Resultado
+                    </button>
+                </div>
+                <div class="image-container" id="imageContainer">
+                    <div class="placeholder">
+                        <div class="icon">📷</div>
+                        <p>Sube una imagen para comenzar</p>
+                    </div>
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <!-- Loading Overlay -->
+    <div class="loading" id="loading">
+        <div class="spinner"></div>
+        <p>Procesando imagen...</p>
+    </div>
+
+    <!-- Toast Notification -->
+    <div class="toast" id="toast">
+        <span id="toastIcon">✓</span>
+        <span id="toastMessage">Mensaje</span>
+    </div>
+
+    <script>
+        // State
+        let state = {
+            sessionId: null,
+            faces: [],
+            images: {
+                preview: null,
+                original: null,
+                result: null
+            },
+            currentView: 'preview',
+            method: 'black'
+        };
+
+        // DOM Elements
+        const uploadZone = document.getElementById('uploadZone');
+        const imageInput = document.getElementById('imageInput');
+        const imageContainer = document.getElementById('imageContainer');
+        const facesList = document.getElementById('facesList');
+        const faceCount = document.getElementById('faceCount');
+        const applyBtn = document.getElementById('applyBtn');
+        const downloadBtn = document.getElementById('downloadBtn');
+        const resultTab = document.getElementById('resultTab');
+        const loading = document.getElementById('loading');
+
+        // Initialize
+        document.addEventListener('DOMContentLoaded', () => {
+            loadStats();
+            setupEventListeners();
+        });
+
+        function setupEventListeners() {
+            // Upload zone events
+            uploadZone.addEventListener('click', () => imageInput.click());
+            uploadZone.addEventListener('dragover', (e) => {
+                e.preventDefault();
+                uploadZone.classList.add('dragover');
+            });
+            uploadZone.addEventListener('dragleave', () => {
+                uploadZone.classList.remove('dragover');
+            });
+            uploadZone.addEventListener('drop', (e) => {
+                e.preventDefault();
+                uploadZone.classList.remove('dragover');
+                if (e.dataTransfer.files.length) {
+                    handleFile(e.dataTransfer.files[0]);
+                }
+            });
+            imageInput.addEventListener('change', (e) => {
+                if (e.target.files.length) {
+                    handleFile(e.target.files[0]);
+                }
+            });
+
+            // Method selector
+            document.querySelectorAll('.method-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    document.querySelectorAll('.method-btn').forEach(b => b.classList.remove('active'));
+                    btn.classList.add('active');
+                    state.method = btn.dataset.method;
+                });
+            });
+        }
+
+        async function handleFile(file) {
+            if (!file.type.startsWith('image/')) {
+                showToast('Por favor selecciona una imagen válida', 'error');
+                return;
+            }
+
+            showLoading(true);
+
+            const formData = new FormData();
+            formData.append('image', file);
+
+            try {
+                const response = await fetch('/api/detect', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                const data = await response.json();
+
+                if (data.error) {
+                    showToast(data.error, 'error');
+                    return;
+                }
+
+                // Update state
+                state.sessionId = data.session_id;
+                state.faces = data.faces;
+                state.images.preview = data.preview;
+                state.images.original = data.original;
+                state.images.result = null;
+
+                // Update UI
+                updateFacesList();
+                updateImage();
+                applyBtn.disabled = false;
+                downloadBtn.disabled = true;
+                resultTab.disabled = true;
+
+                showToast(`¡${data.count} rostro(s) detectado(s)!`, 'success');
+
+            } catch (error) {
+                showToast('Error al procesar la imagen', 'error');
+                console.error(error);
+            } finally {
+                showLoading(false);
+            }
+        }
+
+        function updateFacesList() {
+            if (state.faces.length === 0) {
+                facesList.innerHTML = '<div class="empty-state">No se detectaron rostros</div>';
+                faceCount.textContent = '0';
+                return;
+            }
+
+            faceCount.textContent = state.faces.length;
+            facesList.innerHTML = state.faces.map((face, i) => `
+                <div class="face-item" onclick="toggleFace(${i})">
+                    <input type="checkbox" ${face.selected ? 'checked' : ''} onclick="event.stopPropagation(); toggleFace(${i})">
+                    <div class="face-info">
+                        <div class="label">Rostro ${i + 1}</div>
+                        <div class="coords">${face.x}, ${face.y} - ${face.w}x${face.h}</div>
+                    </div>
+                    <div class="face-actions">
+                        <button class="correct" onclick="event.stopPropagation(); sendFeedback(${i}, true)" title="Correcto">✓</button>
+                        <button onclick="event.stopPropagation(); sendFeedback(${i}, false)" title="Incorrecto">✗</button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function toggleFace(index) {
+            state.faces[index].selected = !state.faces[index].selected;
+            updateFacesList();
+        }
+
+        function selectAllFaces(select) {
+            state.faces.forEach(face => face.selected = select);
+            updateFacesList();
+        }
+
+        function updateImage() {
+            const src = state.images[state.currentView];
+            if (src) {
+                imageContainer.innerHTML = `<img src="data:image/png;base64,${src}" alt="Image">`;
+            }
+        }
+
+        function switchView(view) {
+            state.currentView = view;
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                btn.classList.toggle('active', btn.dataset.view === view);
+            });
+            updateImage();
+        }
+
+        async function applyCensor() {
+            const selectedIndices = state.faces
+                .map((face, i) => face.selected ? i : -1)
+                .filter(i => i !== -1);
+
+            if (selectedIndices.length === 0) {
+                showToast('Selecciona al menos un rostro para censurar', 'error');
+                return;
+            }
+
+            showLoading(true);
+
+            try {
+                const response = await fetch('/api/censor', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        session_id: state.sessionId,
+                        selected_faces: selectedIndices,
+                        method: state.method
+                    })
+                });
+
+                const data = await response.json();
+
+                if (data.error) {
+                    showToast(data.error, 'error');
+                    return;
+                }
+
+                state.images.result = data.result;
+                resultTab.disabled = false;
+                downloadBtn.disabled = false;
+                switchView('result');
+
+                showToast(`¡${data.censored_count} rostro(s) censurado(s)!`, 'success');
+
+            } catch (error) {
+                showToast('Error al aplicar censura', 'error');
+                console.error(error);
+            } finally {
+                showLoading(false);
+            }
+        }
+
+        function downloadImage() {
+            if (!state.sessionId) return;
+            window.location.href = `/api/download/${state.sessionId}`;
+        }
+
+        async function sendFeedback(faceId, isCorrect) {
+            try {
+                const response = await fetch('/api/feedback', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        session_id: state.sessionId,
+                        face_id: faceId,
+                        is_correct: isCorrect,
+                        type: isCorrect ? 'detection' : 'false_positive'
+                    })
+                });
+
+                const data = await response.json();
+                if (data.success) {
+                    showToast('Feedback registrado', 'success');
+                    loadStats();
+                }
+            } catch (error) {
+                console.error(error);
+            }
+        }
+
+        async function reportMissedFace() {
+            if (!state.sessionId) {
+                showToast('Primero sube una imagen', 'error');
+                return;
+            }
+
+            try {
+                const response = await fetch('/api/feedback', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        session_id: state.sessionId,
+                        type: 'missed'
+                    })
+                });
+
+                const data = await response.json();
+                if (data.success) {
+                    showToast('Rostro no detectado reportado', 'success');
+                    loadStats();
+                }
+            } catch (error) {
+                console.error(error);
+            }
+        }
+
+        async function loadStats() {
+            try {
+                const response = await fetch('/api/stats');
+                const data = await response.json();
+
+                document.getElementById('statTotal').textContent = data.statistics.total_feedback;
+                document.getElementById('statAccuracy').textContent = 
+                    Math.round(data.statistics.accuracy * 100) + '%';
+                document.getElementById('statCorrect').textContent = data.statistics.correct_detections;
+                document.getElementById('statFalse').textContent = data.statistics.false_positives;
+            } catch (error) {
+                console.error(error);
+            }
+        }
+
+        function showLoading(show) {
+            loading.classList.toggle('show', show);
+        }
+
+        function showToast(message, type = 'success') {
+            const toast = document.getElementById('toast');
+            const toastIcon = document.getElementById('toastIcon');
+            const toastMessage = document.getElementById('toastMessage');
+
+            toastIcon.textContent = type === 'success' ? '✓' : '✗';
+            toastMessage.textContent = message;
+            toast.className = `toast ${type} show`;
+
+            setTimeout(() => {
+                toast.classList.remove('show');
+            }, 3000);
+        }
+    </script>
+</body>
+</html>
