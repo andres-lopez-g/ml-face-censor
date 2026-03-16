@@ -3,24 +3,51 @@ Face Detection Module
 Uses OpenCV Haar Cascades and DNN models for face detection
 """
 
+import logging
 import cv2
 import numpy as np
 from pathlib import Path
+
+logger = logging.getLogger(__name__)
 
 
 class FaceDetector:
     """Face detector using OpenCV Haar Cascades and optional DNN"""
     
-    def __init__(self, use_dnn: bool = False, confidence_threshold: float = 0.5):
+    def __init__(self, use_dnn: bool = False, confidence_threshold: float = 0.5,
+                 scale_factor: float = 1.1, min_neighbors: int = 5,
+                 min_size: int = 30):
         """
         Initialize the face detector
-        
+
         Args:
             use_dnn: Use deep learning model instead of Haar Cascades
             confidence_threshold: Minimum confidence for DNN detections
+            scale_factor: Image scale factor for Haar Cascade detection
+            min_neighbors: Minimum neighbour count for Haar Cascade detection
+            min_size: Minimum face size in pixels for Haar Cascade detection
         """
         self.use_dnn = use_dnn
         self.confidence_threshold = confidence_threshold
+        self.scale_factor = max(1.01, float(scale_factor))
+        self.min_neighbors = max(1, int(round(min_neighbors)))
+        self.min_size = max(10, int(min_size))
+        
+        if self.scale_factor != float(scale_factor):
+            logger.warning(
+                "scale_factor %.3f is below minimum (1.01); clamped to %.3f",
+                float(scale_factor), self.scale_factor,
+            )
+        if self.min_neighbors != int(round(min_neighbors)):
+            logger.warning(
+                "min_neighbors %d is below minimum (1); clamped to %d",
+                int(round(min_neighbors)), self.min_neighbors,
+            )
+        if self.min_size != int(min_size):
+            logger.warning(
+                "min_size %d is below minimum (10); clamped to %d",
+                int(min_size), self.min_size,
+            )
         
         # Load Haar Cascade classifier
         cascade_path = cv2.data.haarcascades + 'haarcascade_frontalface_default.xml'
@@ -41,7 +68,7 @@ class FaceDetector:
         if prototxt.exists() and caffemodel.exists():
             self.net = cv2.dnn.readNetFromCaffe(str(prototxt), str(caffemodel))
         else:
-            print("Warning: DNN model files not found. Using Haar Cascades instead.")
+            logger.warning("DNN model files not found. Using Haar Cascades instead.")
             self.use_dnn = False
     
     def detect_faces(self, image: np.ndarray) -> list:
@@ -62,10 +89,10 @@ class FaceDetector:
     def _detect_haar(self, image: np.ndarray) -> list:
         """
         Detect faces using Haar Cascades
-        
+
         Args:
             image: BGR image as numpy array
-            
+
         Returns:
             List of face bounding boxes
         """
@@ -74,9 +101,9 @@ class FaceDetector:
         
         faces = self.cascade.detectMultiScale(
             gray,
-            scaleFactor=1.1,
-            minNeighbors=5,
-            minSize=(30, 30),
+            scaleFactor=self.scale_factor,
+            minNeighbors=self.min_neighbors,
+            minSize=(self.min_size, self.min_size),
             flags=cv2.CASCADE_SCALE_IMAGE
         )
         
@@ -151,25 +178,38 @@ class FaceDetector:
 def load_image(image_path: str) -> np.ndarray:
     """
     Load an image from file
-    
+
     Args:
         image_path: Path to the image file
-        
+
     Returns:
         BGR image as numpy array
+
+    Raises:
+        FileNotFoundError: If the image file does not exist
+        ValueError: If the image cannot be decoded
     """
-    image = cv2.imread(image_path)
+    path = Path(image_path)
+    if not path.exists():
+        raise FileNotFoundError(f"Image file not found: {image_path}")
+    image = cv2.imread(str(path))
     if image is None:
-        raise ValueError(f"Could not load image: {image_path}")
+        raise ValueError(f"Could not decode image: {image_path}")
     return image
 
 
-def save_image(image: np.ndarray, output_path: str):
+def save_image(image: np.ndarray, output_path: str) -> None:
     """
     Save an image to file
-    
+
     Args:
         image: BGR image as numpy array
         output_path: Path to save the image
+
+    Raises:
+        OSError: If the image cannot be written
     """
-    cv2.imwrite(output_path, image)
+    Path(output_path).parent.mkdir(parents=True, exist_ok=True)
+    success = cv2.imwrite(output_path, image)
+    if not success:
+        raise OSError(f"Failed to write image to: {output_path}")

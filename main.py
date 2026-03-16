@@ -4,6 +4,7 @@ Detects and censors faces in images with feedback learning
 """
 
 import argparse
+import logging
 import os
 import sys
 from pathlib import Path
@@ -14,6 +15,24 @@ from face_detector import FaceDetector, load_image, save_image
 from censor import FaceCensor
 from feedback_system import FeedbackSystem
 
+# Configure module-level logger
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
+    datefmt="%Y-%m-%d %H:%M:%S",
+)
+logger = logging.getLogger(__name__)
+
+# Image extensions supported during batch processing
+SUPPORTED_IMAGE_EXTENSIONS = (
+    '.jpg', '.jpeg', '.png', '.bmp', '.webp', '.tiff', '.tif', '.gif'
+)
+
+# Video extensions supported during batch processing
+SUPPORTED_VIDEO_EXTENSIONS = (
+    '.mp4', '.avi', '.mov', '.mkv', '.webm', '.flv'
+)
+
 
 class FaceCensorApp:
     """Main application for face detection and censoring"""
@@ -21,19 +40,23 @@ class FaceCensorApp:
     def __init__(self, use_dnn: bool = False, censor_method: str = "black"):
         """
         Initialize the application
-        
+
         Args:
             use_dnn: Use DNN model for face detection
             censor_method: Method for censoring ('black', 'blur', 'pixelate')
         """
         self.feedback = FeedbackSystem()
         
-        # Get learned parameters
+        # Get learned parameters and pass them to the detector so that the
+        # feedback-learning loop actually influences future detections.
         params = self.feedback.get_learned_parameters()
         
         self.detector = FaceDetector(
             use_dnn=use_dnn,
-            confidence_threshold=params.get("confidence_threshold", 0.5)
+            confidence_threshold=params.get("confidence_threshold", 0.5),
+            scale_factor=params.get("scale_factor", 1.1),
+            min_neighbors=params.get("min_neighbors", 5),
+            min_size=params.get("min_size", 30),
         )
         self.censor = FaceCensor(method=censor_method)
         self.learned_params = params
@@ -42,13 +65,13 @@ class FaceCensorApp:
                      preview: bool = False, interactive: bool = False) -> str:
         """
         Process a single image
-        
+
         Args:
             image_path: Path to input image
             output_path: Path for output image (auto-generated if None)
             preview: Show preview before saving
             interactive: Enable interactive feedback mode
-            
+
         Returns:
             Path to the saved output image
         """
@@ -57,6 +80,7 @@ class FaceCensorApp:
         
         # Detect faces
         faces = self.detector.detect_faces(image)
+        logger.info("Detected %d face(s) in %s", len(faces), image_path)
         print(f"Detected {len(faces)} face(s) in {image_path}")
         
         # Apply learned adjustments to faces
@@ -82,6 +106,7 @@ class FaceCensorApp:
         
         # Save result
         save_image(censored, output_path)
+        logger.info("Saved censored image to %s", output_path)
         print(f"Saved censored image to {output_path}")
         
         return output_path
@@ -182,10 +207,10 @@ class FaceCensorApp:
         print(f"Accuracy: {stats['accuracy']:.1%}")
     
     def process_folder(self, folder_path: str, output_folder: str = None,
-                      extensions: tuple = ('.jpg', '.jpeg', '.png', '.bmp')):
+                       extensions: tuple = SUPPORTED_IMAGE_EXTENSIONS):
         """
         Process all images in a folder
-        
+
         Args:
             folder_path: Path to folder containing images
             output_folder: Path for output images
@@ -200,14 +225,26 @@ class FaceCensorApp:
             out_folder = folder / "censored"
             out_folder.mkdir(exist_ok=True)
         
-        # Find all images
+        # Find all images (case-insensitive extension matching)
         images = []
         for ext in extensions:
             images.extend(folder.glob(f"*{ext}"))
             images.extend(folder.glob(f"*{ext.upper()}"))
+        # Deduplicate while preserving order (glob may match some twice on
+        # case-insensitive file-systems)
+        seen = set()
+        unique_images = []
+        for p in images:
+            if p not in seen:
+                seen.add(p)
+                unique_images.append(p)
+        images = sorted(unique_images)
         
+        logger.info("Found %d images in %s", len(images), folder_path)
         print(f"Found {len(images)} images in {folder_path}")
         
+        success_count = 0
+        error_count = 0
         for i, image_path in enumerate(images, 1):
             print(f"\n[{i}/{len(images)}] Processing {image_path.name}")
             
@@ -215,11 +252,97 @@ class FaceCensorApp:
             
             try:
                 self.process_image(str(image_path), str(output_path))
+                success_count += 1
             except Exception as e:
+                logger.error("Error processing %s: %s", image_path.name, e)
                 print(f"Error processing {image_path.name}: {e}")
+                error_count += 1
         
-        print(f"\n✓ Batch processing complete. Output saved to {out_folder}")
-    
+        print(f"\n✓ Batch processing complete. "
+              f"{success_count} succeeded, {error_count} failed. "
+              f"Output saved to {out_folder}")
+
+    def process_video(self, video_path: str, output_path: str = None) -> str:
+        """
+        Process a video file, censoring faces in every frame.
+
+        Args:
+            video_path: Path to the input video file
+            output_path: Path for the output video (auto-generated if None)
+
+        Returns:
+            Path to the saved output video
+
+        Raises:
+            FileNotFoundError: If the video file does not exist
+            OSError: If the video cannot be read or written
+        """
+        video_file = Path(video_path)
+        if not video_file.exists():
+            raise FileNotFoundError(f"Video file not found: {video_path}")
+
+        cap = cv2.VideoCapture(str(video_file))
+        if not cap.isOpened():
+            raise OSError(f"Could not open video: {video_path}")
+
+        # Gather video properties
+        fps = cap.get(cv2.CAP_PROP_FPS) or 25.0
+        width = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
+        height = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
+        total_frames = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
+
+        # Build output path
+        if output_path is None:
+            output_path = str(
+                video_file.parent / f"{video_file.stem}_censored{video_file.suffix}"
+            )
+
+        fourcc = cv2.VideoWriter_fourcc(*'mp4v')
+        out = cv2.VideoWriter(output_path, fourcc, fps, (width, height))
+
+        if not out.isOpened():
+            cap.release()
+            raise OSError(f"Could not create output video: {output_path}")
+
+        logger.info("Processing video %s (%d frames)", video_path, total_frames)
+        print(f"Processing video: {video_path}")
+        if total_frames > 0:
+            print(f"  {total_frames} frames at {fps:.1f} fps")
+
+        frame_idx = 0
+        try:
+            while True:
+                ret, frame = cap.read()
+                if not ret:
+                    break
+
+                faces = self.detector.detect_faces(frame)
+
+                # Apply learned box adjustments
+                adjusted_faces = []
+                for face in faces:
+                    adjusted = self.detector.adjust_detection(face, {
+                        'scale': self.learned_params.get('box_scale', 1.0),
+                        'offset_x': int(self.learned_params.get('offset_x', 0)),
+                        'offset_y': int(self.learned_params.get('offset_y', 0)),
+                    })
+                    adjusted_faces.append(adjusted)
+
+                censored_frame = self.censor.censor_faces(frame, adjusted_faces)
+                out.write(censored_frame)
+                frame_idx += 1
+
+                if frame_idx % 100 == 0:
+                    logger.debug("Processed %d/%d frames", frame_idx,
+                                 total_frames if total_frames > 0 else 0)
+        finally:
+            cap.release()
+            out.release()
+
+        logger.info("Saved censored video to %s", output_path)
+        print(f"✓ Saved censored video to {output_path} ({frame_idx} frames processed)")
+        return output_path
+
     def show_statistics(self):
         """Display feedback statistics"""
         stats = self.feedback.get_statistics()
@@ -303,8 +426,23 @@ def main():
         action="store_true",
         help="Reset learned parameters to defaults"
     )
+
+    parser.add_argument(
+        "--video", "-v",
+        type=str,
+        help="Path to a video file to process"
+    )
+
+    parser.add_argument(
+        "--verbose",
+        action="store_true",
+        help="Enable verbose/debug logging"
+    )
     
     args = parser.parse_args()
+
+    if args.verbose:
+        logging.getLogger().setLevel(logging.DEBUG)
     
     # Create app instance
     app = FaceCensorApp(use_dnn=args.dnn, censor_method=args.method)
@@ -328,6 +466,8 @@ def main():
         )
     elif args.folder:
         app.process_folder(args.folder, args.output)
+    elif args.video:
+        app.process_video(args.video, args.output)
     else:
         parser.print_help()
         print("\nExamples:")
@@ -335,6 +475,7 @@ def main():
         print("  python main.py --image photo.jpg --method blur --preview")
         print("  python main.py --folder ./photos --output ./censored")
         print("  python main.py --image photo.jpg --interactive")
+        print("  python main.py --video clip.mp4 --method blur")
         print("  python main.py --stats")
 
 
