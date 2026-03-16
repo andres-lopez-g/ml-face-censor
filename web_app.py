@@ -5,7 +5,9 @@ Flask-based frontend for face detection and censoring
 
 import base64
 import io
+import logging
 import os
+import time
 import uuid
 from pathlib import Path
 
@@ -18,6 +20,8 @@ from face_detector import FaceDetector
 from censor import FaceCensor
 from feedback_system import FeedbackSystem
 
+logger = logging.getLogger(__name__)
+
 app = Flask(__name__, template_folder='templates', static_folder='static')
 app.config['MAX_CONTENT_LENGTH'] = 16 * 1024 * 1024  # 16MB max
 
@@ -28,6 +32,19 @@ feedback = FeedbackSystem()
 
 # Temporary storage for processed images
 temp_storage = {}
+
+# Sessions older than this (seconds) are eligible for cleanup
+SESSION_TTL = 3600  # 1 hour
+
+
+def _cleanup_expired_sessions():
+    """Remove sessions that have exceeded SESSION_TTL."""
+    cutoff = time.time() - SESSION_TTL
+    expired = [sid for sid, data in temp_storage.items()
+               if data.get('created_at', time.time()) < cutoff]
+    for sid in expired:
+        logger.debug("Cleaning up expired session %s", sid)
+        del temp_storage[sid]
 
 
 def encode_image_base64(image: np.ndarray) -> str:
@@ -95,8 +112,12 @@ def detect_faces():
         temp_storage[session_id] = {
             'original': image,
             'faces': faces_native,
-            'filename': file.filename
+            'filename': file.filename,
+            'created_at': time.time(),
         }
+
+        # Clean up stale sessions opportunistically
+        _cleanup_expired_sessions()
         
         # Convert faces to list of dicts for JSON (ensure native Python types)
         faces_data = [
