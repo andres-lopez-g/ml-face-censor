@@ -620,6 +620,8 @@
         let state = {
             sessionId: null,
             faces: [],
+            realtimeFaces: [],
+            realtimeFrame: null,
             images: {
                 preview: null,
                 original: null,
@@ -630,6 +632,8 @@
             method: 'black',
             realtimeSessionId: null
         };
+
+        let realtimePollTimer = null;
 
         // DOM Elements
         const uploadZone = document.getElementById('uploadZone');
@@ -766,7 +770,11 @@
         function updateImage() {
             if (state.currentView === 'realtime') {
                 if (state.images.realtime) {
-                    imageContainer.innerHTML = `<img src="${state.images.realtime}" alt="Realtime stream">`;
+                    imageContainer.innerHTML = `<img id="realtimeStream" src="${state.images.realtime}" alt="Realtime stream" title="Click a detected face to auto-select Face ID">`;
+                    const realtimeImg = document.getElementById('realtimeStream');
+                    if (realtimeImg) {
+                        realtimeImg.addEventListener('click', selectRealtimeFaceFromClick);
+                    }
                 } else {
                     imageContainer.innerHTML = '<div class="placeholder"><div class="icon">📹</div><p>Start realtime mode to view webcam stream</p></div>';
                 }
@@ -820,6 +828,7 @@
                 realtimeTab.disabled = false;
                 document.getElementById('realtimeStopBtn').disabled = false;
                 document.getElementById('realtimeStartBtn').disabled = true;
+                startRealtimePolling();
                 switchView('realtime');
                 showToast('Realtime stream started', 'success');
             } catch (error) {
@@ -852,11 +861,108 @@
 
             state.realtimeSessionId = null;
             state.images.realtime = null;
+            state.realtimeFaces = [];
+            state.realtimeFrame = null;
+            stopRealtimePolling();
             realtimeTab.disabled = true;
             document.getElementById('realtimeStopBtn').disabled = true;
             document.getElementById('realtimeStartBtn').disabled = false;
             switchView('preview');
             showToast('Realtime stream stopped', 'success');
+        }
+
+        function startRealtimePolling() {
+            stopRealtimePolling();
+            pollRealtimeState();
+            realtimePollTimer = setInterval(pollRealtimeState, 700);
+        }
+
+        function stopRealtimePolling() {
+            if (realtimePollTimer) {
+                clearInterval(realtimePollTimer);
+                realtimePollTimer = null;
+            }
+        }
+
+        async function pollRealtimeState() {
+            if (!state.realtimeSessionId) {
+                return;
+            }
+
+            try {
+                const response = await fetch(`/api/realtime/state/${state.realtimeSessionId}`);
+                const data = await response.json();
+                if (data.error) {
+                    return;
+                }
+                state.realtimeFaces = data.faces || [];
+                state.realtimeFrame = data.frame || null;
+            } catch (error) {
+                console.error(error);
+            }
+        }
+
+        function selectRealtimeFaceFromClick(event) {
+            if (!state.realtimeFaces.length) {
+                showToast('No faces available yet in this frame', 'error');
+                return;
+            }
+
+            const img = event.currentTarget;
+            const rect = img.getBoundingClientRect();
+            const frameW = state.realtimeFrame?.width || img.naturalWidth;
+            const frameH = state.realtimeFrame?.height || img.naturalHeight;
+
+            if (!frameW || !frameH) {
+                showToast('Frame metadata not ready yet', 'error');
+                return;
+            }
+
+            const displayW = rect.width;
+            const displayH = rect.height;
+            const scale = Math.min(displayW / frameW, displayH / frameH);
+            const drawW = frameW * scale;
+            const drawH = frameH * scale;
+            const padX = (displayW - drawW) / 2;
+            const padY = (displayH - drawH) / 2;
+
+            const xInImg = event.clientX - rect.left - padX;
+            const yInImg = event.clientY - rect.top - padY;
+
+            if (xInImg < 0 || yInImg < 0 || xInImg > drawW || yInImg > drawH) {
+                return;
+            }
+
+            const x = xInImg / scale;
+            const y = yInImg / scale;
+
+            let selected = null;
+            for (const face of state.realtimeFaces) {
+                if (x >= face.x && x <= face.x + face.w && y >= face.y && y <= face.y + face.h) {
+                    selected = face.id;
+                    break;
+                }
+            }
+
+            if (selected === null) {
+                let bestFace = state.realtimeFaces[0];
+                let bestDist = Infinity;
+                for (const face of state.realtimeFaces) {
+                    const cx = face.x + face.w / 2;
+                    const cy = face.y + face.h / 2;
+                    const dx = x - cx;
+                    const dy = y - cy;
+                    const d2 = dx * dx + dy * dy;
+                    if (d2 < bestDist) {
+                        bestDist = d2;
+                        bestFace = face;
+                    }
+                }
+                selected = bestFace.id;
+            }
+
+            document.getElementById('realtimeFaceId').value = String(selected);
+            showToast(`Face ID ${selected} selected`, 'success');
         }
 
         async function sendRealtimeFeedback(type, isCorrect) {

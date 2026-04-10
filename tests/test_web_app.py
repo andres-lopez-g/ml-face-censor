@@ -238,6 +238,29 @@ class TestWebAppRealtime(unittest.TestCase):
         self.assertEqual(resp.status_code, 200)
         self.assertNotIn(sid, self.web_app.realtime_sessions)
 
+    def test_realtime_state_returns_latest_faces(self):
+        sid = 'rt-session-state'
+        self.web_app.realtime_sessions[sid] = {
+            'session_id': sid,
+            'camera_index': 0,
+            'created_at': time.time(),
+            'active': True,
+            'latest_faces': [(10, 20, 30, 40)],
+            'latest_frame_shape': {'width': 640, 'height': 480},
+        }
+
+        resp = self.client.get(f'/api/realtime/state/{sid}')
+        self.assertEqual(resp.status_code, 200)
+        body = resp.get_json()
+        self.assertTrue(body['success'])
+        self.assertEqual(len(body['faces']), 1)
+        self.assertEqual(body['faces'][0]['id'], 0)
+        self.assertEqual(body['frame']['width'], 640)
+
+    def test_realtime_state_invalid_session_returns_404(self):
+        resp = self.client.get('/api/realtime/state/does-not-exist')
+        self.assertEqual(resp.status_code, 404)
+
 
 class TestEncodeDecodeBase64(unittest.TestCase):
     def setUp(self):

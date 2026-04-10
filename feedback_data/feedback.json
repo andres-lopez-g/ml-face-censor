@@ -450,5 +450,60 @@
     "is_correct": true,
     "corrected_box": null,
     "notes": ""
+  },
+  {
+    "timestamp": "2026-04-10T16:45:28.755021",
+    "image_path": "realtime_camera_0",
+    "face_index": 0,
+    "detected_box": [
+      23,
+      171,
+      99,
+      99
+    ],
+    "is_correct": true,
+    "corrected_box": null,
+    "notes": ""
+  },
+  {
+    "timestamp": "2026-04-10T16:49:26.108929",
+    "image_path": "realtime_camera_0",
+    "face_index": 0,
+    "detected_box": [
+      254,
+      161,
+      152,
+      152
+    ],
+    "is_correct": true,
+    "corrected_box": null,
+    "notes": ""
+  },
+  {
+    "timestamp": "2026-04-10T16:49:33.344833",
+    "image_path": "realtime_camera_0",
+    "face_index": 1,
+    "detected_box": [
+      25,
+      172,
+      93,
+      93
+    ],
+    "is_correct": true,
+    "corrected_box": null,
+    "notes": ""
+  },
+  {
+    "timestamp": "2026-04-10T16:49:38.045127",
+    "image_path": "realtime_camera_0",
+    "type": "false_positive",
+    "face_index": 1,
+    "false_box": [
+      534,
+      65,
+      49,
+      49
+    ],
+    "notes": ""
   }
 ]

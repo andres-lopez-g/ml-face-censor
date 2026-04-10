@@ -338,6 +338,7 @@ def realtime_start():
             'last_seen': time.time(),
             'active': True,
             'latest_faces': [],
+            'latest_frame_shape': None,
         }
 
     return jsonify({
@@ -404,6 +405,19 @@ def realtime_stream(session_id):
                     last_faces = _adjust_faces_with_feedback(faces)
 
                 result = censor_obj.censor_faces(frame, last_faces)
+
+                for i, (x, y, w, h) in enumerate(last_faces):
+                    cv2.rectangle(result, (x, y), (x + w, y + h), (0, 200, 255), 2)
+                    cv2.putText(
+                        result,
+                        f"ID {i}",
+                        (x, max(16, y - 6)),
+                        cv2.FONT_HERSHEY_SIMPLEX,
+                        0.5,
+                        (0, 200, 255),
+                        2,
+                    )
+
                 now = cv2.getTickCount()
                 elapsed = (now - last_tick) / cv2.getTickFrequency()
                 last_tick = now
@@ -429,6 +443,10 @@ def realtime_stream(session_id):
                         current['latest_faces'] = [
                             (int(f[0]), int(f[1]), int(f[2]), int(f[3])) for f in last_faces
                         ]
+                        current['latest_frame_shape'] = {
+                            'width': int(result.shape[1]),
+                            'height': int(result.shape[0]),
+                        }
                         current['last_seen'] = time.time()
 
                 yield (
@@ -498,6 +516,35 @@ def realtime_feedback():
         })
     except Exception as e:
         return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/realtime/state/<session_id>')
+def realtime_state(session_id):
+    """Return latest realtime metadata (faces and frame size)."""
+    with realtime_lock:
+        session = realtime_sessions.get(session_id)
+
+    if not session:
+        return jsonify({'error': 'Realtime session not found'}), 404
+
+    faces_data = [
+        {
+            'id': i,
+            'x': int(f[0]),
+            'y': int(f[1]),
+            'w': int(f[2]),
+            'h': int(f[3]),
+        }
+        for i, f in enumerate(session.get('latest_faces', []))
+    ]
+
+    return jsonify({
+        'success': True,
+        'session_id': session_id,
+        'faces': faces_data,
+        'frame': session.get('latest_frame_shape'),
+        'active': bool(session.get('active', False)),
+    })
 
 
 @app.route('/api/realtime/stop', methods=['POST'])
