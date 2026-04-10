@@ -189,5 +189,252 @@
     "is_correct": true,
     "corrected_box": null,
     "notes": ""
+  },
+  {
+    "timestamp": "2026-01-12T22:44:37.878511",
+    "image_path": "FYI3rAJX0Bg5cqm.jpg",
+    "type": "false_positive",
+    "face_index": 0,
+    "false_box": [
+      395,
+      734,
+      59,
+      59
+    ],
+    "notes": ""
+  },
+  {
+    "timestamp": "2026-01-12T22:44:38.878097",
+    "image_path": "FYI3rAJX0Bg5cqm.jpg",
+    "type": "false_positive",
+    "face_index": 1,
+    "false_box": [
+      612,
+      699,
+      90,
+      90
+    ],
+    "notes": ""
+  },
+  {
+    "timestamp": "2026-01-12T22:44:39.458127",
+    "image_path": "FYI3rAJX0Bg5cqm.jpg",
+    "type": "false_positive",
+    "face_index": 2,
+    "false_box": [
+      777,
+      195,
+      90,
+      90
+    ],
+    "notes": ""
+  },
+  {
+    "timestamp": "2026-01-12T22:46:57.805564",
+    "image_path": "WhatsApp-Image-2025-08-11-at-11.52.15-AM-1.webp",
+    "face_index": 0,
+    "detected_box": [
+      253,
+      98,
+      170,
+      170
+    ],
+    "is_correct": true,
+    "corrected_box": null,
+    "notes": ""
+  },
+  {
+    "timestamp": "2026-01-12T22:47:01.438156",
+    "image_path": "WhatsApp-Image-2025-08-11-at-11.52.15-AM-1.webp",
+    "face_index": 1,
+    "detected_box": [
+      611,
+      309,
+      69,
+      69
+    ],
+    "is_correct": true,
+    "corrected_box": null,
+    "notes": ""
+  },
+  {
+    "timestamp": "2026-01-12T22:47:05.742190",
+    "image_path": "WhatsApp-Image-2025-08-11-at-11.52.15-AM-1.webp",
+    "face_index": 2,
+    "detected_box": [
+      789,
+      240,
+      134,
+      134
+    ],
+    "is_correct": true,
+    "corrected_box": null,
+    "notes": ""
+  },
+  {
+    "timestamp": "2026-01-12T22:47:08.245763",
+    "image_path": "WhatsApp-Image-2025-08-11-at-11.52.15-AM-1.webp",
+    "type": "false_positive",
+    "face_index": 3,
+    "false_box": [
+      1029,
+      703,
+      113,
+      113
+    ],
+    "notes": ""
+  },
+  {
+    "timestamp": "2026-01-12T22:47:09.005593",
+    "image_path": "WhatsApp-Image-2025-08-11-at-11.52.15-AM-1.webp",
+    "type": "false_positive",
+    "face_index": 4,
+    "false_box": [
+      1012,
+      738,
+      176,
+      176
+    ],
+    "notes": ""
+  },
+  {
+    "timestamp": "2026-01-12T22:47:14.606114",
+    "image_path": "WhatsApp-Image-2025-08-11-at-11.52.15-AM-1.webp",
+    "face_index": 5,
+    "detected_box": [
+      503,
+      252,
+      95,
+      95
+    ],
+    "is_correct": true,
+    "corrected_box": null,
+    "notes": ""
+  },
+  {
+    "timestamp": "2026-01-12T22:47:17.015066",
+    "image_path": "WhatsApp-Image-2025-08-11-at-11.52.15-AM-1.webp",
+    "face_index": 6,
+    "detected_box": [
+      1059,
+      350,
+      52,
+      52
+    ],
+    "is_correct": true,
+    "corrected_box": null,
+    "notes": ""
+  },
+  {
+    "timestamp": "2026-01-12T22:48:18.526844",
+    "image_path": "marines-dressblues_formation-1-1_Small.jpg",
+    "face_index": 0,
+    "detected_box": [
+      357,
+      134,
+      117,
+      117
+    ],
+    "is_correct": true,
+    "corrected_box": null,
+    "notes": ""
+  },
+  {
+    "timestamp": "2026-01-12T22:48:19.469895",
+    "image_path": "marines-dressblues_formation-1-1_Small.jpg",
+    "face_index": 1,
+    "detected_box": [
+      69,
+      236,
+      116,
+      116
+    ],
+    "is_correct": true,
+    "corrected_box": null,
+    "notes": ""
+  },
+  {
+    "timestamp": "2026-01-12T22:48:36.569525",
+    "image_path": "marines-dressblues_formation-1-1_Small.jpg",
+    "face_index": 0,
+    "detected_box": [
+      357,
+      134,
+      117,
+      117
+    ],
+    "is_correct": true,
+    "corrected_box": null,
+    "notes": ""
+  },
+  {
+    "timestamp": "2026-01-12T22:48:37.029957",
+    "image_path": "marines-dressblues_formation-1-1_Small.jpg",
+    "face_index": 1,
+    "detected_box": [
+      69,
+      236,
+      116,
+      116
+    ],
+    "is_correct": true,
+    "corrected_box": null,
+    "notes": ""
+  },
+  {
+    "timestamp": "2026-01-12T22:49:01.025598",
+    "image_path": "images.jpg",
+    "face_index": 0,
+    "detected_box": [
+      62,
+      28,
+      79,
+      79
+    ],
+    "is_correct": true,
+    "corrected_box": null,
+    "notes": ""
+  },
+  {
+    "timestamp": "2026-01-12T22:50:29.887049",
+    "image_path": "images.jpg",
+    "face_index": 0,
+    "detected_box": [
+      62,
+      28,
+      79,
+      79
+    ],
+    "is_correct": true,
+    "corrected_box": null,
+    "notes": ""
+  },
+  {
+    "timestamp": "2026-01-19T20:35:13.839259",
+    "image_path": "download.jpg",
+    "face_index": 0,
+    "detected_box": [
+      60,
+      58,
+      84,
+      84
+    ],
+    "is_correct": true,
+    "corrected_box": null,
+    "notes": ""
+  },
+  {
+    "timestamp": "2026-01-19T20:35:22.118228",
+    "image_path": "download.jpg",
+    "face_index": 0,
+    "detected_box": [
+      60,
+      58,
+      84,
+      84
+    ],
+    "is_correct": true,
+    "corrected_box": null,
+    "notes": ""
   }
 ]
