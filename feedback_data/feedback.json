@@ -436,5 +436,19 @@
     "is_correct": true,
     "corrected_box": null,
     "notes": ""
+  },
+  {
+    "timestamp": "2026-04-10T16:43:35.106795",
+    "image_path": "realtime_camera_0",
+    "face_index": 0,
+    "detected_box": [
+      219,
+      152,
+      168,
+      168
+    ],
+    "is_correct": true,
+    "corrected_box": null,
+    "notes": ""
   }
 ]

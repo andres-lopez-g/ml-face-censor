@@ -161,6 +161,84 @@ class TestWebAppStats(unittest.TestCase):
         self.assertIn('parameters', body)
 
 
+class TestWebAppRealtime(unittest.TestCase):
+    def setUp(self):
+        import web_app
+        self.web_app = web_app
+        self.web_app.realtime_sessions.clear()
+
+        self.web_app.detector = MagicMock()
+        self.web_app.detector.confidence_threshold = 0.5
+        self.web_app.detector.scale_factor = 1.1
+        self.web_app.detector.min_neighbors = 5
+        self.web_app.detector.min_size = 30
+        self.web_app.detector.adjust_detection.side_effect = lambda face, adj: face
+
+        self.web_app.feedback = MagicMock()
+        self.web_app.feedback.get_learned_parameters.return_value = {
+            'confidence_threshold': 0.55,
+            'scale_factor': 1.12,
+            'min_neighbors': 6,
+            'min_size': 32,
+            'box_scale': 1.0,
+            'offset_x': 0,
+            'offset_y': 0,
+        }
+
+        self.client = self.web_app.app.test_client()
+
+    def test_realtime_start_returns_session(self):
+        resp = self.client.post('/api/realtime/start', json={'camera_index': 0})
+        self.assertEqual(resp.status_code, 200)
+        body = resp.get_json()
+        self.assertTrue(body['success'])
+        self.assertIn('session_id', body)
+        self.assertIn('stream_url', body)
+
+    def test_realtime_feedback_invalid_session_returns_400(self):
+        resp = self.client.post('/api/realtime/feedback', json={
+            'session_id': 'missing',
+            'type': 'missed',
+        })
+        self.assertEqual(resp.status_code, 400)
+
+    def test_realtime_feedback_updates_learning(self):
+        sid = 'rt-session-1'
+        self.web_app.realtime_sessions[sid] = {
+            'session_id': sid,
+            'camera_index': 0,
+            'created_at': time.time(),
+            'active': True,
+            'latest_faces': [(5, 5, 20, 20)],
+        }
+
+        resp = self.client.post('/api/realtime/feedback', json={
+            'session_id': sid,
+            'type': 'detection',
+            'is_correct': True,
+            'face_id': 0,
+        })
+
+        self.assertEqual(resp.status_code, 200)
+        body = resp.get_json()
+        self.assertTrue(body['success'])
+        self.web_app.feedback.record_feedback.assert_called_once()
+
+    def test_realtime_stop_removes_session(self):
+        sid = 'rt-session-stop'
+        self.web_app.realtime_sessions[sid] = {
+            'session_id': sid,
+            'camera_index': 0,
+            'created_at': time.time(),
+            'active': True,
+            'latest_faces': [],
+        }
+
+        resp = self.client.post('/api/realtime/stop', json={'session_id': sid})
+        self.assertEqual(resp.status_code, 200)
+        self.assertNotIn(sid, self.web_app.realtime_sessions)
+
+
 class TestEncodeDecodeBase64(unittest.TestCase):
     def setUp(self):
         import web_app

@@ -8,10 +8,13 @@ A Python-based machine learning tool for automatically detecting and censoring f
 - **⬛ Multiple Censoring Methods**: Black box, blur, or pixelate
 - **📁 Batch Processing**: Process entire folders of images at once — supports JPG, PNG, BMP, WebP, TIFF, GIF
 - **🎬 Video Processing**: Censor faces in MP4, AVI, MOV, MKV, WebM, and FLV video files
+- **📹 Real-Time Webcam Mode**: Censor faces live from your camera with low-latency options
 - **📊 Feedback Learning**: Improve detection accuracy through positive/negative feedback; learned parameters (`scale_factor`, `min_neighbors`) are automatically applied to future detections
 - **👁️ Preview Mode**: Review detections before applying censoring
 - **🎛️ Interactive Mode**: Provide real-time feedback on detections
 - **🌐 Web Interface**: Browser-based UI via a built-in Flask server
+- **🔄 Web Realtime Stream**: Live censored webcam stream in the browser (MJPEG)
+- **🧠 Realtime Learning**: Feedback in normal and realtime modes is applied immediately to detector parameters
 
 ## Installation
 
@@ -54,9 +57,25 @@ Censor faces in every frame of a video:
 ```bash
 python main.py --video clip.mp4
 python main.py --video clip.mp4 --method blur --output clip_censored.mp4
+python main.py --video clip.mp4 --detect-every 3 --resize-width 720
 ```
 
 Supported video formats: `.mp4`, `.avi`, `.mov`, `.mkv`, `.webm`, `.flv`
+
+### Real-Time Webcam Censoring
+
+Run face censoring directly from your webcam:
+
+```bash
+python main.py --realtime
+python main.py --realtime --method pixelate --camera-index 0
+python main.py --realtime --detect-every 2 --resize-width 640
+```
+
+Tips for smoother performance:
+- Increase `--detect-every` to run detection less often (e.g., 3 or 4)
+- Reduce `--resize-width` to speed up detection on slower machines
+- Press `q` in the preview window to stop realtime mode
 
 ### Batch Processing
 
@@ -128,6 +147,12 @@ python web_app.py
 # Then open http://localhost:5000
 ```
 
+The web UI now includes:
+- Realtime webcam start/stop controls
+- Performance knobs (`detect every N`, `resize width`)
+- Realtime feedback buttons (`good detection`, `false positive`, `missed face`)
+- Immediate detector parameter refresh after each feedback event
+
 ## Command Line Options
 
 | Option | Short | Description |
@@ -135,6 +160,10 @@ python web_app.py
 | `--image` | `-i` | Path to a single image |
 | `--folder` | `-f` | Path to a folder of images |
 | `--video` | `-v` | Path to a video file |
+| `--realtime` | | Run live webcam censoring |
+| `--camera-index` | | Camera index for realtime mode (default: `0`) |
+| `--detect-every` | | Detect faces every N frames for video/realtime (default: `2`) |
+| `--resize-width` | | Detection resize width (`0` keeps original size, default: `640`) |
 | `--output` | `-o` | Output path |
 | `--method` | `-m` | Censoring method: `black`, `blur`, `pixelate` |
 | `--dnn` | | Use DNN model for detection |

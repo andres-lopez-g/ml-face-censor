@@ -215,6 +215,45 @@ class TestProcessVideo(unittest.TestCase):
             app.process_video("/tmp/no_such_video_xyz.mp4")
 
 
+class TestProcessRealtime(unittest.TestCase):
+    def _make_app(self):
+        app = FaceCensorApp.__new__(FaceCensorApp)
+        app.feedback = _make_mock_feedback_system()
+        app.learned_params = app.feedback.get_learned_parameters()
+        app.detector = MagicMock()
+        app.detector.detect_faces.return_value = []
+        app.detector.adjust_detection.side_effect = lambda face, adj: face
+        app.censor = MagicMock()
+        app.censor.censor_faces.side_effect = lambda img, faces: img.copy()
+        return app
+
+    @patch('main.cv2.destroyAllWindows')
+    @patch('main.cv2.imshow')
+    @patch('main.cv2.waitKey', return_value=ord('q'))
+    @patch('main.cv2.VideoCapture')
+    def test_realtime_runs_and_releases_capture(self, mock_capture_cls, _wait,
+                                                _imshow, _destroy):
+        mock_capture = MagicMock()
+        mock_capture.isOpened.return_value = True
+        mock_capture.read.return_value = (True, _make_image(80, 60))
+        mock_capture_cls.return_value = mock_capture
+
+        app = self._make_app()
+        app.process_realtime(camera_index=0, detect_every_n_frames=1, resize_width=0)
+
+        mock_capture.release.assert_called_once()
+
+    @patch('main.cv2.VideoCapture')
+    def test_realtime_camera_open_failure_raises(self, mock_capture_cls):
+        mock_capture = MagicMock()
+        mock_capture.isOpened.return_value = False
+        mock_capture_cls.return_value = mock_capture
+
+        app = self._make_app()
+        with self.assertRaises(OSError):
+            app.process_realtime(camera_index=99)
+
+
 class TestSupportedExtensions(unittest.TestCase):
     def test_image_extensions_include_webp(self):
         self.assertIn('.webp', SUPPORTED_IMAGE_EXTENSIONS)

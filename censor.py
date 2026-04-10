@@ -17,7 +17,40 @@ class FaceCensor:
         Args:
             method: Censoring method ('black', 'blur', 'pixelate')
         """
-        self.method = method
+        valid_methods = {"black", "blur", "pixelate"}
+        self.method = method if method in valid_methods else "black"
+
+    def _normalize_face_region(self, image: np.ndarray, face: tuple):
+        """Return clamped face region as (x1, y1, x2, y2) or None if invalid."""
+        if image is None or image.size == 0 or face is None or len(face) != 4:
+            return None
+
+        x, y, w, h = [int(v) for v in face]
+        if w <= 0 or h <= 0:
+            return None
+
+        x1 = max(0, x)
+        y1 = max(0, y)
+        x2 = min(image.shape[1], x + w)
+        y2 = min(image.shape[0], y + h)
+
+        if x2 <= x1 or y2 <= y1:
+            return None
+        return x1, y1, x2, y2
+
+    def _censor_face_inplace(self, image: np.ndarray, face: tuple) -> None:
+        """Apply censoring effect to one face region in-place."""
+        region = self._normalize_face_region(image, face)
+        if region is None:
+            return
+
+        x1, y1, x2, y2 = region
+        if self.method == "black":
+            self._apply_black_box(image, x1, y1, x2, y2)
+        elif self.method == "blur":
+            self._apply_blur(image, x1, y1, x2, y2)
+        elif self.method == "pixelate":
+            self._apply_pixelate(image, x1, y1, x2, y2)
     
     def censor_face(self, image: np.ndarray, face: tuple) -> np.ndarray:
         """
@@ -30,22 +63,9 @@ class FaceCensor:
         Returns:
             Image with censored face
         """
-        x, y, w, h = face
-        
-        # Ensure coordinates are within image bounds
-        x = max(0, x)
-        y = max(0, y)
-        x2 = min(image.shape[1], x + w)
-        y2 = min(image.shape[0], y + h)
-        
-        if self.method == "black":
-            image = self._apply_black_box(image, x, y, x2, y2)
-        elif self.method == "blur":
-            image = self._apply_blur(image, x, y, x2, y2)
-        elif self.method == "pixelate":
-            image = self._apply_pixelate(image, x, y, x2, y2)
-        
-        return image
+        result = image.copy()
+        self._censor_face_inplace(result, face)
+        return result
     
     def censor_faces(self, image: np.ndarray, faces: list) -> np.ndarray:
         """
@@ -60,34 +80,31 @@ class FaceCensor:
         """
         result = image.copy()
         for face in faces:
-            result = self.censor_face(result, face)
+            self._censor_face_inplace(result, face)
         return result
     
     def _apply_black_box(self, image: np.ndarray, x1: int, y1: int, 
                          x2: int, y2: int) -> np.ndarray:
         """Apply a black rectangle over the face region"""
-        result = image.copy()
-        cv2.rectangle(result, (x1, y1), (x2, y2), (0, 0, 0), -1)
-        return result
+        cv2.rectangle(image, (x1, y1), (x2, y2), (0, 0, 0), -1)
+        return image
     
     def _apply_blur(self, image: np.ndarray, x1: int, y1: int,
                     x2: int, y2: int) -> np.ndarray:
         """Apply Gaussian blur to the face region"""
-        result = image.copy()
-        roi = result[y1:y2, x1:x2]
+        roi = image[y1:y2, x1:x2]
         
         if roi.size > 0:
             # Apply strong Gaussian blur
             blurred = cv2.GaussianBlur(roi, (99, 99), 30)
-            result[y1:y2, x1:x2] = blurred
+            image[y1:y2, x1:x2] = blurred
         
-        return result
+        return image
     
     def _apply_pixelate(self, image: np.ndarray, x1: int, y1: int,
                         x2: int, y2: int, pixel_size: int = 10) -> np.ndarray:
         """Apply pixelation effect to the face region"""
-        result = image.copy()
-        roi = result[y1:y2, x1:x2]
+        roi = image[y1:y2, x1:x2]
         
         if roi.size > 0:
             h, w = roi.shape[:2]
@@ -98,9 +115,9 @@ class FaceCensor:
                               interpolation=cv2.INTER_LINEAR)
             pixelated = cv2.resize(small, (w, h), 
                                    interpolation=cv2.INTER_NEAREST)
-            result[y1:y2, x1:x2] = pixelated
+            image[y1:y2, x1:x2] = pixelated
         
-        return result
+        return image
     
     def draw_detection_boxes(self, image: np.ndarray, faces: list,
                             color: tuple = (0, 255, 0), 

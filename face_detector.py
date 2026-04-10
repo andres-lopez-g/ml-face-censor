@@ -7,6 +7,7 @@ import logging
 import cv2
 import numpy as np
 from pathlib import Path
+from typing import Any
 
 logger = logging.getLogger(__name__)
 
@@ -50,11 +51,11 @@ class FaceDetector:
             )
         
         # Load Haar Cascade classifier
-        cascade_path = cv2.data.haarcascades + 'haarcascade_frontalface_default.xml'
+        cascade_path = cv2.data.haarcascades + 'haarcascade_frontalface_default.xml'  # type: ignore[attr-defined]
         self.cascade = cv2.CascadeClassifier(cascade_path)
         
         # Load DNN model if requested
-        self.net = None
+        self.net: Any = None
         if use_dnn:
             self._load_dnn_model()
     
@@ -81,6 +82,10 @@ class FaceDetector:
         Returns:
             List of face bounding boxes as (x, y, width, height)
         """
+        if image is None or image.size == 0:
+            logger.warning("detect_faces received an empty image")
+            return []
+
         if self.use_dnn and self.net is not None:
             return self._detect_dnn(image)
         else:
@@ -120,6 +125,9 @@ class FaceDetector:
         Returns:
             List of face bounding boxes
         """
+        if self.net is None:
+            return []
+
         h, w = image.shape[:2]
         
         # Create blob from image
@@ -140,6 +148,14 @@ class FaceDetector:
             if confidence > self.confidence_threshold:
                 box = detections[0, 0, i, 3:7] * np.array([w, h, w, h])
                 x1, y1, x2, y2 = box.astype("int")
+
+                x1 = max(0, min(w - 1, x1))
+                y1 = max(0, min(h - 1, y1))
+                x2 = max(0, min(w, x2))
+                y2 = max(0, min(h, y2))
+
+                if x2 <= x1 or y2 <= y1:
+                    continue
                 
                 # Convert to (x, y, width, height) format
                 faces.append((x1, y1, x2 - x1, y2 - y1))

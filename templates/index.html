@@ -49,6 +49,7 @@
             font-weight: 700;
             background: linear-gradient(135deg, var(--primary), #f75555);
             -webkit-background-clip: text;
+            background-clip: text;
             -webkit-text-fill-color: transparent;
             margin-bottom: 0.5rem;
         }
@@ -429,6 +430,33 @@
             padding: 2rem;
             color: var(--text-secondary);
         }
+
+        .realtime-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 0.5rem;
+            margin-bottom: 0.75rem;
+        }
+
+        .realtime-grid input {
+            width: 100%;
+            background: var(--bg-hover);
+            border: 1px solid var(--border);
+            border-radius: 0.5rem;
+            color: var(--text-primary);
+            padding: 0.55rem;
+        }
+
+        .label-small {
+            font-size: 0.75rem;
+            color: var(--text-secondary);
+            margin-bottom: 0.25rem;
+            display: block;
+        }
+
+        .spaced-btn {
+            margin-top: 0.75rem;
+        }
     </style>
 </head>
 <body>
@@ -489,12 +517,41 @@
                     <button class="btn btn-primary" id="applyBtn" onclick="applyCensor()" disabled>
                         🎭 Apply Censor
                     </button>
-                    <button class="btn btn-success" id="downloadBtn" onclick="downloadImage()" disabled style="margin-top: 0.75rem;">
+                    <button class="btn btn-success spaced-btn" id="downloadBtn" onclick="downloadImage()" disabled>
                         💾 Download Image
                     </button>
-                    <button class="btn btn-outline" onclick="reportMissedFace()" style="margin-top: 0.75rem;">
+                    <button class="btn btn-outline spaced-btn" onclick="reportMissedFace()">
                         🔍 Report Missed Face
                     </button>
+                </div>
+
+                <div class="card">
+                    <h3>📹 Realtime Webcam</h3>
+                    <div class="realtime-grid">
+                        <div>
+                            <span class="label-small">Camera Index</span>
+                            <input type="number" id="cameraIndex" min="0" value="0" title="Camera Index" placeholder="0">
+                        </div>
+                        <div>
+                            <span class="label-small">Detect Every N</span>
+                            <input type="number" id="detectEvery" min="1" value="2" title="Detect Every N Frames" placeholder="2">
+                        </div>
+                    </div>
+                    <div class="realtime-grid">
+                        <div>
+                            <span class="label-small">Resize Width</span>
+                            <input type="number" id="resizeWidth" min="0" value="640" title="Resize Width" placeholder="640">
+                        </div>
+                        <div>
+                            <span class="label-small">Face ID (feedback)</span>
+                            <input type="number" id="realtimeFaceId" min="0" value="0" title="Face ID for Realtime Feedback" placeholder="0">
+                        </div>
+                    </div>
+                    <button class="btn btn-primary" id="realtimeStartBtn" onclick="startRealtime()">▶ Start Realtime</button>
+                    <button class="btn btn-outline spaced-btn" id="realtimeStopBtn" onclick="stopRealtime()" disabled>■ Stop Realtime</button>
+                    <button class="btn btn-outline spaced-btn" onclick="sendRealtimeFeedback('detection', true)">👍 Good Detection</button>
+                    <button class="btn btn-outline spaced-btn" onclick="sendRealtimeFeedback('false_positive', false)">⚠ False Positive</button>
+                    <button class="btn btn-outline spaced-btn" onclick="sendRealtimeFeedback('missed', false)">😶 Missed Face</button>
                 </div>
 
                 <!-- Stats -->
@@ -532,6 +589,9 @@
                     <button class="tab-btn" data-view="result" onclick="switchView('result')" id="resultTab" disabled>
                         ✅ Result
                     </button>
+                    <button class="tab-btn" data-view="realtime" onclick="switchView('realtime')" id="realtimeTab" disabled>
+                        📹 Realtime
+                    </button>
                 </div>
                 <div class="image-container" id="imageContainer">
                     <div class="placeholder">
@@ -563,10 +623,12 @@
             images: {
                 preview: null,
                 original: null,
-                result: null
+                result: null,
+                realtime: null
             },
             currentView: 'preview',
-            method: 'black'
+            method: 'black',
+            realtimeSessionId: null
         };
 
         // DOM Elements
@@ -578,6 +640,7 @@
         const applyBtn = document.getElementById('applyBtn');
         const downloadBtn = document.getElementById('downloadBtn');
         const resultTab = document.getElementById('resultTab');
+        const realtimeTab = document.getElementById('realtimeTab');
         const loading = document.getElementById('loading');
 
         // Initialize
@@ -701,6 +764,15 @@
         }
 
         function updateImage() {
+            if (state.currentView === 'realtime') {
+                if (state.images.realtime) {
+                    imageContainer.innerHTML = `<img src="${state.images.realtime}" alt="Realtime stream">`;
+                } else {
+                    imageContainer.innerHTML = '<div class="placeholder"><div class="icon">📹</div><p>Start realtime mode to view webcam stream</p></div>';
+                }
+                return;
+            }
+
             const src = state.images[state.currentView];
             if (src) {
                 imageContainer.innerHTML = `<img src="data:image/png;base64,${src}" alt="Image">`;
@@ -708,11 +780,115 @@
         }
 
         function switchView(view) {
+            if (view === 'realtime' && !state.realtimeSessionId) {
+                showToast('Start realtime mode first', 'error');
+                return;
+            }
             state.currentView = view;
             document.querySelectorAll('.tab-btn').forEach(btn => {
                 btn.classList.toggle('active', btn.dataset.view === view);
             });
             updateImage();
+        }
+
+        async function startRealtime() {
+            const cameraIndex = Number(document.getElementById('cameraIndex').value || 0);
+            const detectEvery = Number(document.getElementById('detectEvery').value || 2);
+            const resizeWidth = Number(document.getElementById('resizeWidth').value || 640);
+
+            showLoading(true);
+            try {
+                const response = await fetch('/api/realtime/start', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        camera_index: cameraIndex,
+                        detect_every: detectEvery,
+                        resize_width: resizeWidth,
+                        method: state.method,
+                    })
+                });
+
+                const data = await response.json();
+                if (data.error) {
+                    showToast(data.error, 'error');
+                    return;
+                }
+
+                state.realtimeSessionId = data.session_id;
+                state.images.realtime = `${data.stream_url}?t=${Date.now()}`;
+                realtimeTab.disabled = false;
+                document.getElementById('realtimeStopBtn').disabled = false;
+                document.getElementById('realtimeStartBtn').disabled = true;
+                switchView('realtime');
+                showToast('Realtime stream started', 'success');
+            } catch (error) {
+                console.error(error);
+                showToast('Could not start realtime stream', 'error');
+            } finally {
+                showLoading(false);
+            }
+        }
+
+        async function stopRealtime() {
+            if (!state.realtimeSessionId) {
+                return;
+            }
+
+            try {
+                const response = await fetch('/api/realtime/stop', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ session_id: state.realtimeSessionId })
+                });
+                const data = await response.json();
+                if (data.error) {
+                    showToast(data.error, 'error');
+                    return;
+                }
+            } catch (error) {
+                console.error(error);
+            }
+
+            state.realtimeSessionId = null;
+            state.images.realtime = null;
+            realtimeTab.disabled = true;
+            document.getElementById('realtimeStopBtn').disabled = true;
+            document.getElementById('realtimeStartBtn').disabled = false;
+            switchView('preview');
+            showToast('Realtime stream stopped', 'success');
+        }
+
+        async function sendRealtimeFeedback(type, isCorrect) {
+            if (!state.realtimeSessionId) {
+                showToast('Start realtime stream first', 'error');
+                return;
+            }
+
+            const faceId = Number(document.getElementById('realtimeFaceId').value || 0);
+            try {
+                const response = await fetch('/api/realtime/feedback', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        session_id: state.realtimeSessionId,
+                        type,
+                        is_correct: isCorrect,
+                        face_id: faceId,
+                    })
+                });
+
+                const data = await response.json();
+                if (data.error) {
+                    showToast(data.error, 'error');
+                    return;
+                }
+                showToast('Realtime learning updated', 'success');
+                loadStats();
+            } catch (error) {
+                console.error(error);
+                showToast('Could not submit realtime feedback', 'error');
+            }
         }
 
         async function applyCensor() {
